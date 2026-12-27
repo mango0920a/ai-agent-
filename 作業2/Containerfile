@@ -1,0 +1,22 @@
+FROM docker.io/library/python:3.11-slim
+
+# 設定環境變數，避免 Python 產生 .pyc 且即時輸出終端機日誌
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# 安裝系統相依套件與 Python 套件
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 複製專案原始碼與測試檔
+COPY src/ ./src/
+COPY tests/ ./tests/
+
+# 建立非 root 使用者以符合 Podman Rootless 安全原則
+RUN useradd -m -u 1000 agentuser && chown -R agentuser:agentuser /app
+USER agentuser
+
+# 預設啟動 CLI 互動模式（亦可透過命令列傳入 --query 或 --mode）
+ENTRYPOINT ["python", "-m", "src.agent"]

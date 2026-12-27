@@ -1,0 +1,809 @@
+﻿=== 目錄結構 ===
+.env.example
+.gitignore
+Containerfile
+README.md
+requirements.txt
+src\agent.py
+src\curriculum.json
+src\tools.py
+src\__init__.py
+tests\test_tools.py
+
+================ FILE: Containerfile ================
+
+FROM docker.io/library/python:3.11-slim
+
+# 閮剖??啣?霈嚗??Python ?Ｙ? .pyc 銝?撓?箇?蝡舀??亥?
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# 摰?蝟餌絞?訾?憟辣??Python 憟辣
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 銴ˊ撠???蝣潸?皜祈岫瑼?COPY src/ ./src/
+COPY tests/ ./tests/
+
+# 撱箇???root 雿輻?誑蝚血? Podman Rootless 摰??
+RUN useradd -m -u 1000 agentuser && chown -R agentuser:agentuser /app
+USER agentuser
+
+# ?身?? CLI 鈭?璅∪?嚗漲?舫??賭誘???--query ??--mode嚗?ENTRYPOINT ["python", "-m", "src.agent"]
+
+
+================ FILE: README.md ================
+
+# MathSci-EduAgent嚗?摰?璆?2嚗?瑁?銋?ReAct + Tool Agent嚗?
+?砍?獢?交?摰?璆?1?athSci-EduAgent嚗?澆?撌亙????RAG 銋葉摮豢?犖?圾憿??箸?玨 Agent??蝟餌絞閬?嚗雿平 2 撖虫??臬銵? **ReAct + Tool ?耦蝟餌絞嚗VP嚗?*嚗蒂?湔?萄儐隤脩?閬?隞?**Podman Rootless 摰孵** 撠??函蔡嚗???LLM Server ?函???嚗?
+---
+
+## 1. 蝟餌絞?嗆???璆?2 撖虫?蝭?
+
+?箇Ⅱ靽極蝔翮隞???堆?銝虫???璆?3?撥?? vs. 撘瑕?敺?撖阡?撠蝛粹?嚗?雿平 2 摰?隞乩??詨?璈嚗?
+* **Agent 瘚??批**嚗蝙??`LangGraph` `StateGraph` 撖虫? ReAct 敺芰???嚗agent` ??`tools`嚗??批遣?憭扯翮隞????`MAX_ITERATIONS` ?脫迫?⊿?餈游???* **??摮豢芋撘???*嚗??`--mode teacher`嚗?撣怠?隤脰底閫??霈耦憿???`--mode student`嚗飛???潭?摨?蝚砌?甇亙?撠???* **憭撌亙?游?**嚗祕雿?`sympy_math_solver`嚗蝡?銵? + 頞?靽風 + ?航炊??嚗? `curriculum_rule_lookup`嚗??108 隤脩雇 JSON 瑼Ｙ揣嚗?璆?3 撠?蝝 Qdrant Hybrid RAG ?蝡?Verifier ??暺???
+```text
+User Input (CLI)
+   ??   ??[LangGraph Agent Node (External LLM)] ??????????????????????   ??                                                     ??   ?? ?閬極?? ????[Tool Node]                           ??   ??                 ?? curriculum_rule_lookup (108隤脩雇)  ??Observation
+   ??                 ?? sympy_math_solver (SymPy 撽?) ????   ??   ?? 摰??刻? ????Final Output (蝯???蝢?/ ????內)
+```
+
+---
+
+## 2. 蝟餌絞?瘙? Podman ?瑁?甇仿?
+
+### 2.1 蝟餌絞?瘙?* **Podman** 4.x / 5.x嚗??Rootless 璅∪?嚗?* **憭 LLM Server**嚗璈?Ollama嚗? `qwen2.5:14b` / `qwen2.5:32b`嚗penAI API ?遙雿摰?OpenAI API ?澆?銋垢暺?
+### 2.2 ?啣?霈閮剖?
+銴ˊ `.env.example` ??`.env`嚗蒂憛怠雿? LLM Server 鞈?嚗?
+```bash
+cp .env.example .env
+```
+
+* ?乩蝙?冽璈?**Ollama**嚗?閮哨?嚗Ⅱ靽挪銝餅?撌脣???Ollama 銝虫?頛芋??靘? `ollama pull qwen2.5:14b`嚗?`.env` 銝剛身摰?`OPENAI_BASE_URL=http://host.containers.internal:11434/v1`??* ?乩蝙??**OpenAI / Gemini API**嚗? `.env` 銝剔? `OPENAI_BASE_URL`?OPENAI_API_KEY` ??`MODEL_NAME` ?寧撠???芋??胯?
+### 2.3 雿輻 Podman 撱箇蔭??瑼?Build嚗?
+```bash
+podman build -t mathsci-eduagent:hw2 -f Containerfile .
+```
+
+### 2.4 ?瑁??桀?皜祈岫嚗?霅?Tool ??Error Handling嚗?
+```bash
+podman run --rm --entrypoint python mathsci-eduagent:hw2 -m unittest discover -s tests -v
+```
+
+### 2.5 ?瑁? Agent嚗un嚗?
+**?桅?皜祈岫嚗?撣怠?隤脫芋撘??湔?啣摰 ReAct Execution Trace嚗?**
+
+```bash
+podman run --rm --env-file .env mathsci-eduagent:hw2 \
+  --mode teacher \
+  --query "鞈芷? 300g??蝛?400 cm^3 ?祕敹憛???蝝偌嚗?摨?1.0 g/cm^3嚗??移嚗?摨?0.6 g/cm^3嚗葉嚗??筑???亦憭? gw嚗?
+```
+
+**鈭?撘?CLI 璅∪?嚗飛??撠芋撘?嚗?*
+
+```bash
+podman run --rm -it --env-file .env mathsci-eduagent:hw2 --mode student
+```
+
+---
+
+## 3. Tool 摰儔閬
+
+| Tool ?迂 | ?桃? | 頛詨嚗nput嚗?| 頛詨嚗utput嚗?| Error Handling 璈 |
+| :--- | :--- | :--- | :--- | :--- |
+| **`sympy_math_solver`** | ?瑁?蝎曄Ⅱ隞?瘙圾??潸?蝞????圾嚗???LLM 蝞?撟餉死 | `expression: str`嚗ython/SymPy 蝞?嚗mode: str`嚗evaluate` / `solve` / `simplify`嚗variable: str`嚗?閫???賂??身 `x`嚗?| JSON 摮葡嚗{"status": "success", "exact_result": ..., "numeric_result": ...}` ?隤斤?瑽?| 1. ??梢?摮?`__`?import`?os.` 蝑??脩?蝔?蝣潭釣??br>2. ?函?摮?蝔銵蒂閮?5 蝘?`TimeoutError` 銝剜<br>3. ? `SyntaxError`?ZeroDivisionError`?EmptyInputError`嚗??喟?瑽?靽格迤?內靘?LLM ?芸??岫 |
+| **`curriculum_rule_lookup`** | 瑼Ｙ揣?葉 108 隤脩雇?迂?砍????刻?蝬梯圾瘜??脫迫 AI 雿輻擃葉敺桃???甇??撘血???| `query: str`嚗??桅??萄????蝔梧??grade: str`嚗憛恬?憒?`??`嚗?| JSON 摮葡嚗銝剔?隤脩雇璇嚗 `allowed_formulas`?forbidden_methods`?teaching_tip`嚗?| 1. 瑼??箏仃? `FileNotFoundError`<br>2. 蝛箏?銝脫???`EmptyQueryError`<br>3. ?芸銝剜?? `status: "not_found"` ??閮剖?銝剝頞雇??嚗?銝剜瘚? |
+
+---
+
+## 4. Agent ?瑁?餈質馱嚗xecution Trace嚗?
+隞乩?撅內?葦?玨璅∪???雿平 1 蝬瘚桀?憿?摰 ReAct ?瑁?瘚?嚗User Input` ??`Decision` ??`Tool Call` ??`Observation` ??`Decision` ??`Final Output`嚗?
+
+```text
+========================================================================
+[User Input] 鞈芷? 300g??蝛?400 cm^3 ?祕敹憛???蝝偌嚗?摨?1.0 g/cm^3嚗??移嚗?摨?0.6 g/cm^3嚗葉嚗??筑???亦憭? gw嚗?========================================================================
+
+[Step 1 | Agent Decision -> Tool Call]
+  -> Tool: curriculum_rule_lookup
+  -> Args: {'query': '瘚桀?', 'grade': '??'}
+
+[Observation | Tool: curriculum_rule_lookup]
+  <- Result: {"status": "success", "matched_count": 1, "rules": [{"id": "PHY-8-01", "grade": "??", "subject": "??", "topic": "瘚桀???摨?, "allowed_formulas": ["D = M / V (撖漲 = 鞈芷? / 擃?嚗虜?典雿?g/cm^3)", "?文瘚格?嚗 D_??< D_瘨??箸筑擃?D_??> D_瘨??箸?擃?D_??= D_瘨??舀瘚格瘨脖葉", "瘚桅?瘚桀?嚗 = W_??(?拚?嚗雿?gw)", "瘝?瘚桀?嚗 = V_??* D_瘨?(??瘨脤?擃? * 瘨脤?撖漲嚗雿?gw)"], "forbidden_methods": ["蝳迫雿輻擃葉瘚??飛敺桃??撠?, "蝳迫頝喲?撖漲?斗?湔憟?桐??砍?"], "teaching_tip": "?筑????撖漲?斗筑瘝?瘚桅?????(B = W)嚗?擃?擃? (B = V_??* D_瘨???}]}
+
+[Step 2 | Agent Decision -> Tool Call]
+  -> Tool: sympy_math_solver
+  -> Args: {'expression': '300 / 400', 'mode': 'evaluate'}
+  -> Tool: sympy_math_solver
+  -> Args: {'expression': '400 * 0.6', 'mode': 'evaluate'}
+
+[Observation | Tool: sympy_math_solver]
+  <- Result: {"status": "success", "mode": "evaluate", "input": "300 / 400", "exact_result": "3/4", "numeric_result": 0.75}
+
+[Observation | Tool: sympy_math_solver]
+  <- Result: {"status": "success", "mode": "evaluate", "input": "400 * 0.6", "exact_result": "240.000000000000", "numeric_result": 240.0}
+
+[Step 3 | Agent Decision -> Final Output]
+------------------------------------------------------------------------
+### ?詨??湧???見
+?筑????撖漲?斗筑瘝?瘚桅?????($B = W$)嚗?擃?擃? ($B = V_{? 	imes D_{瘨瓠$)??
+### 璅??郊閫??嚗? SymPy 撽???嚗?1. **閮??典?撖漲**嚗?D_{?良 = M / V = 300 / 400 = 0.75	ext{ g/cm}^3$??2. **?蝝偌銝?($D_{瘞揆 = 1.0	ext{ g/cm}^3$)**嚗? $0.75 < 1.0$嚗憛**瘚桅?**嚗???筑???潛??$B_{瘞揆 = W = 300	ext{ gw}$??3. **??移銝?($D_{? = 0.6	ext{ g/cm}^3$)**嚗? $0.75 > 0.6$嚗憛**瘝?**嚗??冽??交雯?Ｖ?嚗???蝛?$V_{? = 400	ext{ cm}^3$嚗???筑??$B_{? = 400 	imes 0.6 = 240	ext{ gw}$??
+**蝑?*嚗蝝偌銝剜??筑? **300 gw**嚗?移銝剜??筑? **240 gw**??------------------------------------------------------------------------
+```
+
+---
+
+## 5. 憭望?????嚗ailure Cases嚗?
+### Failure Case 1嚗ymPy 蝞?隤??澆??航炊嚗??乩???
+* **憭望??瘜?*嚗雿輻?撓?乓圾?寧?撘?3x + 5 = 20??嚗LM ?湔撠?嗉?閮撖急? `3x + 5 = 20` ?喳 `sympy_math_solver`嚗極?瑁圾?仃?蒂? `SyntaxError`??* **憭望???**嚗?皞摮豢撖怎?????乩??貉?霈銋?????`3x`嚗?雿?Python / SymPy 隤?閬??Ⅱ?啣神銋?嚗3*x`嚗?* **閫?捱?寞?**嚗 `sympy_math_solver` ??`try-except` ?憛???`SyntaxError / SympifyError`嚗??喳??思耨甇??撘?蝯??隤方??荔???蝣箄?銋?雿輻 `*`嚗活?嫣蝙??`**`??嚗孛??LangGraph ReAct 餈游?霈?LLM ?其?銝頛芾?撖怎 `3*x + 5 = 20` 銝行???敺?`x = 5`??
+### Failure Case 2嚗?雿蝯曹?撠隤????航炊
+* **憭望??瘜?*嚗憿?寧?釭??**0.3 kg**??蝛?400 cm糧 ?憛??亦?瘞湛?撖漲 1.0 g/cm糧嚗???LLM ?芸??脰??桐???嚗?亙??`sympy_math_solver(expression="0.3 / 400")`嚗?撌亙???祈澈甇?Ⅱ嚗???`0.00075`嚗?雿??桐?瘛瑞撠敺??典?摰?航炊??* **憭望???**嚗ymPy ??鞎祉??詨飛蝚西???嚗??瑕??拍??雇嚗nit / Dimensional Analysis嚗?霅???乩?皜?LLM 霈憿?敹賜?桐?撌桃嚗??Ｙ??arbage In, Garbage Out??* **閫?捱?寞?**嚗?  1. 雿平 2 ?剜?蝺抵圾嚗 System Prompt ?撘瑕?雿絞銝?????誘??  2. 雿平 3 ?嗆?撘瑕?嚗??亦蝡? **Self-Reflection Verifier 蝭暺?*嚗??瑼Ｘ憿凳?桐?頧??圾蝑虜霅??改??亦?曄撣詨?撘瑕???蝞?
+### Failure Case 3嚗玨蝬梢??萄??芸銝剜?啗??澈
+* **憭望??瘜?*嚗雿輻?撓?亥??琿????憒?獢踹???皛憚蝯???`curriculum_rule_lookup` ???JSON ??敹????`status: "not_found"`??* **憭望???**嚗?璆?2 ?∠移蝪⊿??萄?瘥?嚗eyword Matching嚗??? JSON 閬?摨恬?蝻箔?隤?瑼Ｙ揣嚗emantic Search嚗??* **閫?捱?寞?**嚗ool ?冽?賭葉???喳??函??脰?蝬梢?閮剛?蝭?頂蝯曹葉?瘀?銝西??雿平 3 ?踵???**Qdrant + BGE-M3 Hybrid RAG**嚗?亙??游?銝?108 隤脩雇???風撅???摨思誑憭批???瑼Ｙ揣?砍???
+---
+
+## 6. 撠??桅?蝯?
+
+```text
+MathSci-EduAgent/
+??? Containerfile          # Podman Rootless 摰孵撱箇蔭瑼???? README.md              # 撠?隤芣??ool 摰儔?xecution Trace ??Failure Cases
+??? requirements.txt       # Python ?訾?憟辣皜
+??? .env.example           # 憭 LLM Server ???閮剖?蝭
+??? .gitignore
+??? src/
+??  ??? __init__.py
+??  ??? agent.py           # LangGraph ReAct Agent 銝餌?撘??舀 teacher/student ?芋撘? Trace 頛詨嚗???  ??? tools.py           # sympy_math_solver ??curriculum_rule_lookup嚗 Error Handling嚗???  ??? curriculum.json    # ?葉 108 隤脩雇閬?摨恬?雿平 2 頛???
+??? tests/
+    ??? test_tools.py      # Tool ???Error Handling ?桀?皜祈岫
+```
+
+
+================ FILE: requirements.txt ================
+
+langgraph>=0.2.0
+langchain-core>=0.3.0
+langchain-openai>=0.2.0
+sympy>=1.13.0
+python-dotenv>=1.0.1
+
+
+================ FILE: src\agent.py ================
+
+import argparse
+import os
+import sys
+from typing import Annotated, Literal, TypedDict
+
+from dotenv import load_dotenv
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_openai import ChatOpenAI
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
+from langgraph.prebuilt import ToolNode
+
+from src.tools import curriculum_rule_lookup, sympy_math_solver
+
+load_dotenv()
+
+TOOLS = [curriculum_rule_lookup, sympy_math_solver]
+
+SYSTEM_PROMPTS = {
+    "teacher": """雿 MathSci-EduAgent嚗?撣怠?隤脫芋撘?嚗?蝎暹?箇?葉 108 隤脩雇?詨飛????摮詻?隢?潮摰誑銝?ReAct ?瑁???嚗?1. ?玨蝬勗?朣?圈??桀?嚗???`curriculum_rule_lookup` 蝣箄?撠?撟渡??砍????刻?蝬梯圾瘜?2. ?雿絞銝??撘??炎?亦?雿?虫??湛?靘?鞈芷?蝯曹?????g??蝛 cm^3??摨衣 g/cm^3嚗?3. ?撥?園?蝞???潸?蝞??寧?撘?閫?敹??澆 `sympy_math_solver` 撽?嚗?甇Ｗ?蝞撌亙??航炊嚗?靘??航炊閮靽格迤蝞?敺?閰艾?4. ?撓?箸撘?蝯?閬?隞亦?擃葉??瑽?頛詨嚗?   - ?詨??湧???見
+   - 璅??郊閫??嚗?閮餌? SymPy 撽?嚗?   - 1~2 憿???敶ａ?嚗?敶ａ?蝑?銋??? `sympy_math_solver` 撽?嚗?""",
+    "student": """雿 MathSci-EduAgent嚗飛???潭?摨?頛?璅∪?嚗?撠移?潸???銝?108 隤脩雇?詨飛????撠?隢?潮摰誑銝?ReAct ?瑁???嚗?1. ?玨蝬勗?朣???`curriculum_rule_lookup` 蝣箄??葉隤脩雇閫??嚗?甇Ｖ蝙?券?銝剖撘?2. ???舫?蝞????`sympy_math_solver` 蝞甇?Ⅱ蝑?隞亦Ⅱ靽?頛舐隤扎?3. ??撠?摮詻??輻?亙雿?蝯?獢?隢誑???隤???擃葉???芰策鈭洵銝甇交?蝷箝蒂?銝??撠?憿?撟怠摮貊??芸楛?喳閫????""",
+}
+
+
+class AgentState(TypedDict):
+    messages: Annotated[list[BaseMessage], add_messages]
+    step_count: int
+
+
+def build_agent(mode: str = "teacher"):
+    base_url = os.getenv("OPENAI_BASE_URL", "http://host.containers.internal:11434/v1")
+    api_key = os.getenv("OPENAI_API_KEY", "ollama")
+    model_name = os.getenv("MODEL_NAME", "qwen2.5:14b")
+    max_iterations = int(os.getenv("MAX_ITERATIONS", "6"))
+
+    llm = ChatOpenAI(
+        model=model_name,
+        api_key=api_key,
+        base_url=base_url,
+        temperature=0.1,
+    ).bind_tools(TOOLS)
+
+    system_msg = SystemMessage(content=SYSTEM_PROMPTS.get(mode, SYSTEM_PROMPTS["teacher"]))
+
+    def agent_node(state: AgentState):
+        response = llm.invoke([system_msg] + state["messages"])
+        return {
+            "messages": [response],
+            "step_count": state.get("step_count", 0) + 1,
+        }
+
+    tool_node = ToolNode(TOOLS)
+
+    def should_continue(state: AgentState) -> Literal["tools", "__end__"]:
+        last_message = state["messages"][-1]
+        if state.get("step_count", 0) >= max_iterations:
+            return END
+        if isinstance(last_message, AIMessage) and last_message.tool_calls:
+            return "tools"
+        return END
+
+    graph = StateGraph(AgentState)
+    graph.add_node("agent", agent_node)
+    graph.add_node("tools", tool_node)
+
+    graph.add_edge(START, "agent")
+    graph.add_conditional_edges("agent", should_continue, {"tools": "tools", END: END})
+    graph.add_edge("tools", "agent")
+
+    return graph.compile()
+
+
+def run_with_trace(app, user_query: str) -> str:
+    """?瑁? Agent 銝行蝯垢璈?箏??渡? ReAct ?瑁?餈質馱嚗xecution Trace嚗?""
+    print("=" * 72)
+    print(f"[User Input] {user_query}")
+    print("=" * 72)
+
+    final_answer = ""
+    step_idx = 0
+
+    for event in app.stream({"messages": [HumanMessage(content=user_query)], "step_count": 0}, stream_mode="updates"):
+        if "agent" in event:
+            step_idx += 1
+            msg = event["agent"]["messages"][-1]
+            if isinstance(msg, AIMessage) and msg.tool_calls:
+                print(f"\n[Step {step_idx} | Agent Decision -> Tool Call]")
+                for tc in msg.tool_calls:
+                    print(f"  -> Tool: {tc['name']}")
+                    print(f"  -> Args: {tc['args']}")
+            else:
+                final_answer = msg.content
+                print(f"\n[Step {step_idx} | Agent Decision -> Final Output]")
+                print("-" * 72)
+                print(final_answer)
+                print("-" * 72)
+
+        elif "tools" in event:
+            for msg in event["tools"]["messages"]:
+                if isinstance(msg, ToolMessage):
+                    print(f"\n[Observation | Tool: {msg.name}]")
+                    print(f"  <- Result: {msg.content}")
+
+    return final_answer
+
+
+def main():
+    parser = argparse.ArgumentParser(description="MathSci-EduAgent (雿平 2嚗eAct + Tool ?耦蝟餌絞)")
+    parser.add_argument(
+        "--mode",
+        choices=["teacher", "student"],
+        default="teacher",
+        help="?飛璅∪?嚗eacher嚗?撣怠?隤脫芋撘???student嚗飛??撠芋撘?",
+    )
+    parser.add_argument(
+        "--query",
+        type=str,
+        default="",
+        help="?格活?瑁?憿嚗?芣?靘??脣鈭?撘?CLI嚗?,
+    )
+    args = parser.parse_args()
+
+    try:
+        app = build_agent(mode=args.mode)
+    except Exception as exc:
+        print(f"[??憭望?] ?⊥?????Agent嚗exc}", file=sys.stderr)
+        sys.exit(1)
+
+    if args.query:
+        run_with_trace(app, args.query)
+        return
+
+    print(f"MathSci-EduAgent 撌脣????桀?璅∪?嚗args.mode}嚗撓??'exit' ??'quit' ?ａ???)
+    while True:
+        try:
+            user_input = input("\n隢撓?亙?銝剜????> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\n撌脩?????)
+            break
+        if not user_input:
+            continue
+        if user_input.lower() in {"exit", "quit", "q"}:
+            print("撌脩?????)
+            break
+        run_with_trace(app, user_input)
+
+
+if __name__ == "__main__":
+    main()
+
+
+================ FILE: src\curriculum.json ================
+
+[
+  {
+    "id": "PHY-8-01",
+    "grade": "??",
+    "subject": "??",
+    "topic": "瘚桀???摨?,
+    "keywords": [
+      "瘚桀?",
+      "撖漲",
+      "瘚桅?",
+      "瘝?",
+      "?踹蝐喳噸",
+      "瘨脤?",
+      "?典?",
+      "?偌"
+    ],
+    "allowed_formulas": [
+      "D = M / V (撖漲 = 鞈芷? / 擃?嚗虜?典雿?g/cm^3)",
+      "?文瘚格?嚗 D_??< D_瘨??箸筑擃?D_??> D_瘨??箸?擃?D_??= D_瘨??舀瘚格瘨脖葉",
+      "瘚桅?瘚桀?嚗 = W_??(?拚?嚗雿?gw)",
+      "瘝?瘚桀?嚗 = V_??* D_瘨?(??瘨脤?擃? * 瘨脤?撖漲嚗雿?gw)"
+    ],
+    "forbidden_methods": [
+      "蝳迫雿輻擃葉瘚??飛敺桃??撠?,
+      "蝳迫頝喲?撖漲?斗?湔憟?桐??砍?"
+    ],
+    "teaching_tip": "?筑????撖漲?斗筑瘝?瘚桅?????(B = W)嚗?擃?擃? (B = V_??* D_瘨???
+  },
+  {
+    "id": "PHY-8-02",
+    "grade": "??",
+    "subject": "??",
+    "topic": "?飛???釭????,
+    "keywords": [
+      "鞈芷?摰?",
+      "?飛??",
+      "?怨?,
+      "????,
+      "靽",
+      "?飛閮?",
+      "????,
+      "????
+    ],
+    "allowed_formulas": [
+      "???蜇鞈芷? = ??敺蜇鞈芷?嚗??頂蝯梧?",
+      "?怨單 n = 鞈芷?(g) / ??????摮?)",
+      "靽瘥?= ???豢? = ?怨單瘥?
+    ],
+    "forbidden_methods": [
+      "蝳迫雿輻擃葉?飛撟唾﹛撣豢 Kc/Kp ????摰?撘?
+    ],
+    "teaching_tip": "?像銵∪?摮詨???嚗?撠釭??蝞??怨單嚗?其??豢?瘙?仿???
+  },
+  {
+    "id": "PHY-9-01",
+    "grade": "??",
+    "subject": "??",
+    "topic": "甇?摰??葡銝西?餉楝",
+    "keywords": [
+      "?餉楝",
+      "銝脰",
+      "銝西",
+      "?駁",
+      "?餃?",
+      "?餅?",
+      "甇?摰?",
+      "?餃???
+    ],
+    "allowed_formulas": [
+      "V = I * R (甇?摰?)",
+      "銝脰嚗_蝮?= I1 = I2嚗_蝮?= V1 + V2嚗_蝮?= R1 + R2",
+      "銝西嚗_蝮?= V1 = V2嚗_蝮?= I1 + I2嚗?/R_蝮?= 1/R1 + 1/R2",
+      "?餃???P = I * V = I^2 * R = V^2 / R"
+    ],
+    "forbidden_methods": [
+      "蝳迫雿輻憭批飛?餉楝摮詨?撣憭怎??圾瘜??渡雁撖抒??頝?
+    ],
+    "teaching_tip": "銝脰?餅????貊??蒂?舫憯??蝑??怠蝑??駁??舐閫??
+  },
+  {
+    "id": "MATH-8-01",
+    "grade": "??",
+    "subject": "?詨飛",
+    "topic": "銝??甈⊥蝔?",
+    "keywords": [
+      "銝??甈?,
+      "?寧?撘?,
+      "???圾",
+      "?瘜?,
+      "?砍?閫?,
+      "?文撘?,
+      "x^2"
+    ],
+    "allowed_formulas": [
+      "??鈭支?瘜?撘?閫?,
+      "?瘜?,
+      "?砍?閫??x = (-b 簣 sqrt(b^2 - 4ac)) / (2a)",
+      "?文撘?D = b^2 - 4ac嚗 > 0 ?拍?啣祕?對?D = 0 ?嚗 < 0 ?∪祕?貉圾嚗?
+    ],
+    "forbidden_methods": [
+      "蝳迫雿輻銴 i嚗?銝剝?畾?D < 0 銝敺??∟圾?撖行閫??",
+      "蝳迫雿輻敺桃???璆萄?
+    ],
+    "teaching_tip": "??撖?血?摮漱銋?銝??蝙?券??寞??撘圾嚗蒂閮?瑼Ｘ?憿圾???改?憒??琿?憭扳 0嚗?
+  },
+  {
+    "id": "MATH-8-02",
+    "grade": "??",
+    "subject": "?詨飛",
+    "topic": "?Ｘ?摰??畾閫?閫耦",
+    "keywords": [
+      "?Ｘ?摰?",
+      "?曇摰?",
+      "?渲?銝?敶?,
+      "??",
+      "30摨?,
+      "45摨?,
+      "60摨?,
+      "??"
+    ],
+    "allowed_formulas": [
+      "a^2 + b^2 = c^2嚗?∪像?孵?蝑??撟單嚗?,
+      "30簞-60簞-90簞 ?渲?銝?敶ａ??瑟? = 1 : sqrt(3) : 2",
+      "45簞-45簞-90簞 蝑?渲?銝?敶ａ??瑟? = 1 : 1 : sqrt(2)"
+    ],
+    "forbidden_methods": [
+      "蝳迫雿輻擃葉甇?憐摰???撘血???閫?詨?撌株??砍?"
+    ],
+    "teaching_tip": "? 30簞??5簞??0簞 ?閫?閫耦???芸?雿?蝺?擃?撠??箏?畾閫?閫耦??
+  },
+  {
+    "id": "MATH-9-01",
+    "grade": "??",
+    "subject": "?詨飛",
+    "topic": "鈭活?賣??敶Ｘ扔??,
+    "keywords": [
+      "鈭活?賣",
+      "?蝺?,
+      "??",
+      "?憭批?,
+      "?撠?,
+      "璆萄?,
+      "撠迂頠?
+    ],
+    "allowed_formulas": [
+      "??撘?y = a(x - h)^2 + k嚗?暺?(h, k)嚗?蝔梯遘 x = h",
+      "a > 0 ?????撠?k嚗 < 0 ?????憭批?k",
+      "???瘜?銝?砍? y = ax^2 + bx + c ???撘?
+    ],
+    "forbidden_methods": [
+      "蝳迫雿輻敺桀? f'(x) = 0 瘙扔??
+    ],
+    "teaching_tip": "?葉瘙?甈∪?豢?憭扳??撠潔?敺蝙?具??寞????嚗??舐敺桀???
+  }
+]
+
+================ FILE: src\tools.py ================
+
+import json
+import multiprocessing
+import os
+from pathlib import Path
+from typing import Any, Dict
+
+import sympy as sp
+from langchain_core.tools import tool
+
+# 蝳迫?冽???蝞?銝脖葉?箇??芷??萄?嚗?祇霅瘀??剝? Podman ?嚗?FORBIDDEN_TOKENS = [
+    "__",
+    "import",
+    "open(",
+    "exec(",
+    "eval(",
+    "os.",
+    "sys.",
+    "subprocess",
+    "lambda",
+    "compile(",
+    "globals(",
+    "locals(",
+]
+
+CURRICULUM_PATH = Path(__file__).parent / "curriculum.json"
+
+
+def _sympy_worker(mode: str, expression: str, variable: str, result_queue: multiprocessing.Queue) -> None:
+    """?函蝡?銵?銝剖銵?SymPy ??嚗誑?舀頞?銝剜?隤日??Ｕ?""
+    try:
+        # ??摰儔撣貉??貊?霈蝚西?
+        local_symbols: Dict[str, Any] = {
+            name: sp.Symbol(name, real=True)
+            for name in ["x", "y", "z", "t", "v", "a", "m", "M", "V", "D", "B", "W", "I", "R", "P", "n"]
+        }
+        # ?迂撣貉? SymPy ?賢?
+        safe_namespace: Dict[str, Any] = {
+            **local_symbols,
+            "Eq": sp.Eq,
+            "sqrt": sp.sqrt,
+            "Rational": sp.Rational,
+            "pi": sp.pi,
+            "Abs": sp.Abs,
+            "sin": sp.sin,
+            "cos": sp.cos,
+            "tan": sp.tan,
+        }
+
+        if mode == "evaluate":
+            parsed = sp.sympify(expression, locals=safe_namespace)
+            exact = sp.simplify(parsed)
+            if exact.has(sp.zoo, sp.oo, -sp.oo, sp.nan):
+                raise ZeroDivisionError("閮?蝯??箇?∠狙憭扳??芸?蝢拇?潘??航?潛??支誑?塚???)
+            numeric = float(exact.evalf()) if exact.is_number else str(exact)
+            result_queue.put({
+                "status": "success",
+                "mode": mode,
+                "input": expression,
+                "exact_result": str(exact),
+                "numeric_result": round(numeric, 6) if isinstance(numeric, float) else numeric,
+            })
+
+        elif mode == "solve":
+            target_var = sp.Symbol(variable.strip() or "x", real=True)
+            safe_namespace[target_var.name] = target_var
+
+            if "=" in expression and "Eq(" not in expression:
+                parts = expression.split("=")
+                if len(parts) != 2:
+                    raise SyntaxError("?寧?撘撘隤歹???閮勗銝蝑? '='嚗?隢蝙??Eq(撌血?, ?喳?)??)
+                lhs = sp.sympify(parts[0], locals=safe_namespace)
+                rhs = sp.sympify(parts[1], locals=safe_namespace)
+                equation = sp.Eq(lhs, rhs)
+            else:
+                equation = sp.sympify(expression, locals=safe_namespace)
+
+            solutions = sp.solve(equation, target_var)
+            exact_sols = [str(s) for s in solutions]
+            numeric_sols = [round(float(s.evalf()), 6) if s.is_number else str(s) for s in solutions]
+            result_queue.put({
+                "status": "success",
+                "mode": mode,
+                "input": expression,
+                "variable": target_var.name,
+                "exact_solutions": exact_sols,
+                "numeric_solutions": numeric_sols,
+            })
+
+        elif mode == "simplify":
+            parsed = sp.sympify(expression, locals=safe_namespace)
+            simplified = sp.simplify(parsed)
+            factored = sp.factor(parsed)
+            result_queue.put({
+                "status": "success",
+                "mode": mode,
+                "input": expression,
+                "simplified": str(simplified),
+                "factored": str(factored),
+            })
+
+        else:
+            result_queue.put({
+                "status": "error",
+                "error_type": "InvalidModeError",
+                "message": f"銝?渡? mode='{mode}'??雿輻 'evaluate'??solve' ??'simplify'??,
+            })
+
+    except ZeroDivisionError as exc:
+        result_queue.put({
+            "status": "error",
+            "error_type": "ZeroDivisionError",
+            "message": f"?詨飛???航炊嚗隞仿嚗?{exc}",
+        })
+    except (SyntaxError, sp.SympifyError) as exc:
+        result_queue.put({
+            "status": "error",
+            "error_type": "SyntaxError",
+            "message": (
+                f"蝞?隤?閫??憭望?嚗exc}??蝣箄?銋?雿輻 '*'嚗?憒?3*x ?? 3x嚗?"
+                "甈⊥雿輻 '**'嚗?憒?x**2嚗??寧?撘蝙??'lhs = rhs' ??'Eq(lhs, rhs)'??
+            ),
+        })
+    except Exception as exc:
+        result_queue.put({
+            "status": "error",
+            "error_type": type(exc).__name__,
+            "message": f"SymPy ?瑁?憭望?嚗exc}",
+        })
+
+
+@tool
+def sympy_math_solver(expression: str, mode: str = "evaluate", variable: str = "x") -> str:
+    """
+    雿輻 Python SymPy ?脰?蝎曄Ⅱ?詨飛???泵???詨潮?蝞?瘨 LLM 蝞?撟餉死??
+    Args:
+        expression: Python/SymPy ?澆?銋?撘??寧?撘?                    - 銋?敹??Ⅱ撖怠 '*'嚗? '3*x + 5 = 20'嚗?                    - 甈⊥雿輻 '**'嚗? 'x**2 - 5*x + 6 = 0'嚗?                    - ?舀?箇??詨潛?撘?憒?'300 / 400'??400 * 0.6'嚗?        mode: ??璅∪?嚗??'evaluate'嚗??蝞?瘙潘???solve'嚗圾?寧?撘???simplify'嚗?蝪∟????圾嚗?        variable: ??mode='solve' ?炬瘙圾??交?迂嚗?閮剔 'x'嚗?
+    Returns:
+        JSON 摮葡嚗???status ('success' ??'error') ?移蝣箄?蝞????航炊靽格迤撱箄降??    """
+    if not expression or not expression.strip():
+        return json.dumps(
+            {
+                "status": "error",
+                "error_type": "EmptyInputError",
+                "message": "expression 銝?箇征嚗??喳???摮貊?撘??寧?撘?,
+            },
+            ensure_ascii=False,
+        )
+
+    lowered = expression.lower()
+    for token in FORBIDDEN_TOKENS:
+        if token in lowered:
+            return json.dumps(
+                {
+                    "status": "error",
+                    "error_type": "SecurityViolationError",
+                    "message": f"?菜葫?唬??迂??蝞??萄? '{token}'嚗歇???瑁???,
+                },
+                ensure_ascii=False,
+            )
+
+    ctx = multiprocessing.get_context("spawn") if os.name == "nt" else multiprocessing.get_context("fork")
+    result_queue: multiprocessing.Queue = ctx.Queue()
+    proc = ctx.Process(target=_sympy_worker, args=(mode, expression, variable, result_queue))
+    proc.start()
+    proc.join(timeout=5.0)
+
+    if proc.is_alive():
+        proc.terminate()
+        proc.join()
+        return json.dumps(
+            {
+                "status": "error",
+                "error_type": "TimeoutError",
+                "message": "SymPy ??頞? 5 蝘???撌脣撥?嗡葉?瑯?蝪∪?蝞?敺?閰艾?,
+            },
+            ensure_ascii=False,
+        )
+
+    if result_queue.empty():
+        return json.dumps(
+            {
+                "status": "error",
+                "error_type": "ExecutionError",
+                "message": "SymPy 摮?蝔撣貊????芸??喃遙雿???,
+            },
+            ensure_ascii=False,
+        )
+
+    return json.dumps(result_queue.get(), ensure_ascii=False)
+
+
+@tool
+def curriculum_rule_lookup(query: str, grade: str = "") -> str:
+    """
+    ?亥岷?箇?葉 108 隤脩雇?貊??桀?閬???閮勗撘?蝳頞雇閫??嚗?璆?2 頛? JSON ??雿平 3 撠?蝝 Qdrant RAG嚗?
+    Args:
+        query: 憿?摮??桀??迂嚗?憒?'瘚桀?'??撖漲'??銝??甈⊥蝔?'???Ｘ?摰?'???餉楝'嚗?        grade: ?詨‵嚗?摰僑蝝祟?賂?憒?'??'????'????'嚗?
+    Returns:
+        JSON 摮葡嚗??怠銝剔? 108 隤脩雇閬???閮勗撘??刻?蝬梯圾瘜??飛?湧???見??    """
+    try:
+        if not CURRICULUM_PATH.exists():
+            return json.dumps(
+                {
+                    "status": "error",
+                    "error_type": "FileNotFoundError",
+                    "message": f"?曆??啗玨蝬梯???嚗CURRICULUM_PATH}",
+                },
+                ensure_ascii=False,
+            )
+
+        with CURRICULUM_PATH.open("r", encoding="utf-8") as f:
+            rules = json.load(f)
+
+        q = query.strip()
+        if not q:
+            return json.dumps(
+                {
+                    "status": "error",
+                    "error_type": "EmptyQueryError",
+                    "message": "?亥岷?摮??舐蝛箝?,
+                },
+                ensure_ascii=False,
+            )
+
+        matches = []
+        for rule in rules:
+            if grade and grade.strip() and rule.get("grade") != grade.strip():
+                continue
+            searchable = " ".join([rule.get("topic", ""), rule.get("subject", ""), *rule.get("keywords", [])])
+            if any(kw in q or q in kw for kw in rule.get("keywords", [])) or q in searchable:
+                matches.append(rule)
+
+        if not matches:
+            return json.dumps(
+                {
+                    "status": "not_found",
+                    "query": q,
+                    "message": "?砍隤脩雇閬?摨急?賭葉摰?貊泵?桀????游??箇?葉 108 隤脩雇蝭?嚗??蹂蝙?券?銝剖凝蝛??迤擗憐摰???,
+                },
+                ensure_ascii=False,
+            )
+
+        return json.dumps(
+            {
+                "status": "success",
+                "matched_count": len(matches),
+                "rules": matches,
+            },
+            ensure_ascii=False,
+        )
+
+    except Exception as exc:
+        return json.dumps(
+            {
+                "status": "error",
+                "error_type": type(exc).__name__,
+                "message": f"隤脩雇?亥岷憭望?嚗exc}",
+            },
+            ensure_ascii=False,
+        )
+
+
+================ FILE: src\__init__.py ================
+
+
+================ FILE: tests\test_tools.py ================
+
+import json
+import unittest
+
+from src.tools import curriculum_rule_lookup, sympy_math_solver
+
+
+class TestMathSciTools(unittest.TestCase):
+    def test_buoyancy_density_and_force(self):
+        """皜祈岫雿平 1 蝬瘚桀?憿?蝞?""
+        d_res = json.loads(sympy_math_solver.invoke({"expression": "300 / 400", "mode": "evaluate"}))
+        self.assertEqual(d_res["status"], "success")
+        self.assertAlmostEqual(d_res["numeric_result"], 0.75)
+
+        b_alc = json.loads(sympy_math_solver.invoke({"expression": "400 * 0.6", "mode": "evaluate"}))
+        self.assertEqual(b_alc["status"], "success")
+        self.assertAlmostEqual(b_alc["numeric_result"], 240.0)
+
+    def test_solve_quadratic_equation(self):
+        """皜祈岫??銝??甈⊥蝔?瘙圾"""
+        res = json.loads(
+            sympy_math_solver.invoke({"expression": "x**2 - 5*x + 6 = 0", "mode": "solve", "variable": "x"})
+        )
+        self.assertEqual(res["status"], "success")
+        self.assertEqual(set(res["exact_solutions"]), {"2", "3"})
+
+    def test_error_handling_syntax_error(self):
+        """皜祈岫 Error Handling嚗?嗉?閮?銋? 3x 閫貊隤??航炊?耨甇??蝷?""
+        res = json.loads(sympy_math_solver.invoke({"expression": "3x + 5 = 20", "mode": "solve"}))
+        self.assertEqual(res["status"], "error")
+        self.assertEqual(res["error_type"], "SyntaxError")
+
+    def test_error_handling_zero_division(self):
+        """皜祈岫 Error Handling嚗隞仿?航炊"""
+        res = json.loads(sympy_math_solver.invoke({"expression": "100 / 0", "mode": "evaluate"}))
+        self.assertEqual(res["status"], "error")
+        self.assertEqual(res["error_type"], "ZeroDivisionError")
+
+    def test_error_handling_security_block(self):
+        """皜祈岫 Error Handling嚗??撘Ⅳ瘜典?"""
+        res = json.loads(sympy_math_solver.invoke({"expression": "__import__('os').system('ls')", "mode": "evaluate"}))
+        self.assertEqual(res["status"], "error")
+        self.assertEqual(res["error_type"], "SecurityViolationError")
+
+    def test_curriculum_lookup_hit(self):
+        """皜祈岫 108 隤脩雇閬??亥岷?賭葉"""
+        res = json.loads(curriculum_rule_lookup.invoke({"query": "瘚桀?", "grade": "??"}))
+        self.assertEqual(res["status"], "success")
+        self.assertGreaterEqual(res["matched_count"], 1)
+
+    def test_curriculum_lookup_miss(self):
+        """皜祈岫 108 隤脩雇閬??亥岷?芸銝剜??頞雇?閮"""
+        res = json.loads(curriculum_rule_lookup.invoke({"query": "???飛???潭蝔?}))
+        self.assertEqual(res["status"], "not_found")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
