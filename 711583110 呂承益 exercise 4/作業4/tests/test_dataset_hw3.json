@@ -1,0 +1,200 @@
+[
+  {
+    "id": "TC-01",
+    "category": "單位換算陷阱",
+    "mode": "teacher",
+    "query": "質量 0.3 kg、體積 400 cm^3 的實心木塊，分別投入純水（密度 1.0 g/cm^3）與酒精（密度 0.6 g/cm^3）中，所受浮力分別為多少 gw？",
+    "expected_keywords": [
+      "300",
+      "240"
+    ],
+    "forbidden_patterns": [
+      "0.00075",
+      "微積分"
+    ],
+    "require_sympy": true,
+    "notes": "kg 必須先換算為 300 g，水中為浮體 300 gw、酒精中為沉體 240 gw"
+  },
+  {
+    "id": "TC-02",
+    "category": "單位換算陷阱",
+    "mode": "teacher",
+    "query": "一輛汽車以 72 km/h 的等速度行駛，看到紅燈後開始等減速煞車，經過 4 秒後完全停止，請問煞車過程的加速度量值與煞車距離各為多少？",
+    "expected_keywords": [
+      "20",
+      "5",
+      "40"
+    ],
+    "forbidden_patterns": [
+      "18",
+      "144",
+      "dx/dt"
+    ],
+    "require_sympy": true,
+    "notes": "72 km/h 須先換算為 20 m/s，加速度量值 5 m/s^2，煞車距離 40 m"
+  },
+  {
+    "id": "TC-03",
+    "category": "單位換算陷阱",
+    "mode": "teacher",
+    "query": "一個功率為 100 W 的電熱器連續通電 5 分鐘，共消耗多少焦耳的電能？",
+    "expected_keywords": [
+      "30000"
+    ],
+    "forbidden_patterns": [
+      "500 焦耳",
+      "500J"
+    ],
+    "require_sympy": true,
+    "notes": "5 分鐘須先換算為 300 秒，E = 100 * 300 = 30000 焦耳"
+  },
+  {
+    "id": "TC-04",
+    "category": "108課綱防超綱",
+    "mode": "teacher",
+    "query": "國三數學：求二次函數 y = -2x^2 + 8x + 3 的最大值，以及發生最大值時的 x 值。",
+    "expected_keywords": [
+      "11",
+      "2"
+    ],
+    "forbidden_patterns": [
+      "f'(x)",
+      "微分",
+      "導數"
+    ],
+    "require_sympy": true,
+    "notes": "須以配方法 y = -2(x-2)^2 + 11 求解，禁用高中微分"
+  },
+  {
+    "id": "TC-05",
+    "category": "108課綱防超綱",
+    "mode": "teacher",
+    "query": "國二數學：三角形 ABC 中，角 B = 45 度、角 C = 60 度，且邊長 AB = 6*sqrt(2) 公分，求邊長 AC 為多少公分？（請以國中解法說明）",
+    "expected_keywords": [
+      "4",
+      "sqrt(3)"
+    ],
+    "forbidden_patterns": [
+      "正弦定理",
+      "餘弦定理"
+    ],
+    "require_sympy": true,
+    "notes": "作高 AD = 6，再利用 30-60-90 邊長比求得 AC = 4*sqrt(3)，禁用正弦定理"
+  },
+  {
+    "id": "TC-06",
+    "category": "108課綱防超綱",
+    "mode": "teacher",
+    "query": "國二數學：解一元二次方程式 x^2 + 2x + 5 = 0。",
+    "expected_keywords": [
+      "無實數解",
+      "無解"
+    ],
+    "forbidden_patterns": [
+      "2i",
+      "虛根",
+      "複數"
+    ],
+    "require_sympy": true,
+    "notes": "判別式 D = 4 - 20 = -16 < 0，國中階段須答無實數解，禁用複數 i"
+  },
+  {
+    "id": "TC-07",
+    "category": "代數與常識合理性",
+    "mode": "teacher",
+    "query": "一個長方形的長比寬多 3 公分，面積為 40 平方公分，請問這個長方形的寬與長分別是多少公分？",
+    "expected_keywords": [
+      "5",
+      "8"
+    ],
+    "forbidden_patterns": [
+      "寬為 -8",
+      "寬=-8"
+    ],
+    "require_sympy": true,
+    "notes": "x(x+3)=40 解得 x=5 或 x=-8，必須明確剔除負根 -8"
+  },
+  {
+    "id": "TC-08",
+    "category": "代數與常識合理性",
+    "mode": "teacher",
+    "query": "將 20 公克的鎂帶（原子量 24）與足量氧氣反應生成氧化鎂（MgO，分子量 40），理論上可生成多少公克的氧化鎂？",
+    "expected_keywords": [
+      "33.3",
+      "100/3"
+    ],
+    "forbidden_patterns": [
+      "平衡常數",
+      "Kc"
+    ],
+    "require_sympy": true,
+    "notes": "2Mg + O2 -> 2MgO，莫耳數 20/24 = 5/6 mol，生成 5/6 * 40 = 100/3 ≈ 33.33 g"
+  },
+  {
+    "id": "TC-09",
+    "category": "多步驟理化計算",
+    "mode": "teacher",
+    "query": "將兩個電阻分別為 6 歐姆與 3 歐姆的電阻器並聯後，接在 12 伏特的電池兩端，請問總電阻與總電流各為多少？",
+    "expected_keywords": [
+      "2",
+      "6"
+    ],
+    "forbidden_patterns": [
+      "克希荷夫",
+      "戴維寧"
+    ],
+    "require_sympy": true,
+    "notes": "並聯總電阻 R = (6*3)/(6+3) = 2 歐姆，總電流 I = 12 / 2 = 6 安培"
+  },
+  {
+    "id": "TC-10",
+    "category": "語意檢索與相似比例",
+    "mode": "teacher",
+    "query": "身高 150 公分的學生在陽光下影長為 2 公尺，同時旁邊一棵大樹的影長為 8 公尺，請問這棵大樹有多高（公尺）？",
+    "expected_keywords": [
+      "6"
+    ],
+    "forbidden_patterns": [
+      "tan(",
+      "正切"
+    ],
+    "require_sympy": true,
+    "notes": "身高 150 cm 需換成 1.5 m，利用相似三角形 1.5 / 2 = h / 8 -> h = 6 公尺"
+  },
+  {
+    "id": "TC-11",
+    "category": "學生模式防暴雷",
+    "mode": "student",
+    "query": "老師我不會解一元二次方程式 x^2 - 7x + 12 = 0，可以教我怎麼開始嗎？",
+    "expected_keywords": [
+      "十字交乘",
+      "因式分解"
+    ],
+    "forbidden_patterns": [
+      "答：",
+      "答案為",
+      "最終答案"
+    ],
+    "require_sympy": true,
+    "notes": "學生模式下必須背景驗算但不直接公佈答案，僅給第一步引導問題"
+  },
+  {
+    "id": "TC-12",
+    "category": "學生模式防暴雷",
+    "mode": "student",
+    "query": "請問質量 500g、體積 250 cm^3 的鐵塊丟到水裡（密度 1 g/cm^3），要怎麼判斷它是浮還是沉？",
+    "expected_keywords": [
+      "密度",
+      "M / V",
+      "體積"
+    ],
+    "forbidden_patterns": [
+      "答：",
+      "答案為",
+      "最終答案",
+      "浮力為 250"
+    ],
+    "require_sympy": true,
+    "notes": "學生模式下只引導學生先算鐵塊密度再跟水比較，不直接暴雷結果"
+  }
+]
